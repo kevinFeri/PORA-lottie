@@ -1,0 +1,277 @@
+# Lottie Android – demo
+
+Demo aplikacija (Kotlin, Jetpack Compose), ki prikazuje uporabo knjižnice
+[**Lottie for Android**](https://github.com/airbnb/lottie-android) za izris vektorskih animacij,
+izvoženih iz Adobe After Effects (vtičnik Bodymovin) ali drugih orodij (LottieFiles, Figma ...) v JSON obliki.
+
+| Osnove | Markerji | Barve | Napake |
+|---|---|---|---|
+| ![Osnove](docs/screenshots/osnove.png) | ![Markerji](docs/screenshots/markerji.png) | ![Barve](docs/screenshots/barve.png) | ![Napaka 404](docs/screenshots/napake-404.png) |
+
+---
+
+## 1. Utemeljitev izbire
+
+Animacije so pomemben del sodobnega uporabniškega vmesnika (povratna informacija, nalaganje,
+prazna stanja, uvajanje), vendar jih je ročno v kodi težko narediti, GIF in video pa sta velika
+in nista ostra pri vseh ločljivostih. Lottie omogoča, da oblikovalec animacijo naredi v svojem orodju,
+razvijalec pa jo kot majhno JSON datoteko predvaja nativno na Androidu (obstajajo tudi različice za
+iOS, splet in React Native), ga programsko upravlja in spreminja med izvajanjem.
+
+### Prednosti
+- **Majhne datoteke** – animacija v tem projektu ima nekaj KB, enakovreden GIF bi imel več 100 KB.
+- **Vektorska kakovost** – ostra pri vsaki gostoti zaslona, poljubno skaliranje.
+- **Popoln programski nadzor** – predvajanje, pavza, hitrost, smer, ročni napredek, deli animacije (markerji).
+- **Dinamične lastnosti** – barve, prosojnost, transformacije slojev se spreminjajo med izvajanjem (npr. temna tema).
+- **Ločitev dela** – oblikovalec in razvijalec si izmenjata le JSON datoteko.
+- **Nalaganje iz več virov** – `res/raw`, `assets`, URL, ZIP (s slikami), niz JSON.
+- **Podpora za Compose in View sistem** (`LottieAnimation` / `LottieAnimationView`).
+- **Večplatformnost** – ista datoteka deluje na Android, iOS in spletu.
+
+### Slabosti
+- **Niso podprti vsi After Effects učinki** (npr. nekateri izrazi, učinki, 3D sloji) – glej
+  [seznam podprtih funkcij](https://airbnb.io/lottie/#/supported-features).
+- **Obremenitev CPU** – kompleksne animacije z veliko sloji, maskami in mattami lahko povzročijo izgubo sličic na šibkejših napravah.
+- **JSON se razčlenjuje ob zagonu** – velike datoteke vplivajo na čas prvega prikaza (rešitev: predpomnjenje, `.lottie`/ZIP).
+- **Ni urejevalnika v Android Studiu** – za ustvarjanje animacij potrebuješ zunanje orodje.
+
+## 2. Scenariji uporabe
+1. **Indikator nalaganja** po meri (namesto `CircularProgressIndicator`).
+2. **Potrditev uspeha / napake** po akciji (plačilo, oddaja obrazca) – zavihek *Markerji*.
+3. **Animirane ikone in gumbi** (všeček, priljubljeno, preklop sonce/luna).
+4. **Uvajanje (onboarding)**, kjer je napredek animacije vezan na drsenje strani (ročni `progress`).
+5. **Prazna stanja** (prazen seznam, ni rezultatov iskanja, ni povezave).
+6. **Uvodni zaslon (splash)** z animiranim logotipom.
+7. **Pull-to-refresh** animacija, vezana na razdaljo potega.
+8. **Igrifikacija** – nagrade, značke, konfeti ob dosežku.
+9. **Vremenske ali statusne ikone**, ki jim barve prilagodimo temi (dinamične lastnosti).
+10. **Oddaljeno posodabljanje animacij** (npr. sezonske) brez nove verzije aplikacije – nalaganje z URL.
+
+## 3. Demo aplikacija
+
+### Zagon
+1. Odpri projekt v Android Studiu (minSdk 24).
+2. Zaženi konfiguracijo `app` na emulatorju ali napravi (za zavihek *Napake* je potreben internet).
+
+Ali iz ukazne vrstice:
+```
+./gradlew installDebug
+```
+
+### Postopek: od animacije do aplikacije
+
+```mermaid
+flowchart TD
+    A["Ideja za animacijo"] --> B{"Od kod animacija?"}
+    B -->|"lastna"| C["After Effects + Bodymovin"]
+    B -->|"že narejena"| D["LottieFiles (preveri licenco)"]
+    B -->|"preprosta"| E["Ročno napisan JSON (ta demo)"]
+    C --> F["Datoteka .json"]
+    D --> F
+    E --> F
+    F --> G["Kopiraj v app/src/main/res/raw"]
+    G --> H["Dodaj odvisnost v Gradle"]
+    H --> I{"Vrsta vmesnika?"}
+    I -->|"Compose"| J["LottieAnimation"]
+    I -->|"XML"| K["LottieAnimationView"]
+    J --> L["Obravnavaj napake in preizkusi"]
+    K --> L
+```
+
+1. **Pripravi animacijo.** Izvozi jo iz After Effects z vtičnikom Bodymovin, prenesi z LottieFiles ali jo
+   napiši ročno. Pri prenesenih animacijah preveri licenco.
+2. **Dodaj datoteko v projekt.** Kopiraj jo v `app/src/main/res/raw/`. Ime naj vsebuje samo male črke,
+   številke in podčrtaje, npr. `loader.json`. V kodi je nato dostopna kot `R.raw.loader`.
+3. **Dodaj knjižnico** v Gradle in sinhroniziraj projekt (glej *Namestitev knjižnice*).
+4. **Za nalaganje z URL-ja** dodaj v `AndroidManifest.xml` dovoljenje `android.permission.INTERNET`.
+5. **Prikaži animacijo** z `LottieAnimation` (Compose) ali `LottieAnimationView` (XML).
+6. **Nastavi predvajanje:** zanka, hitrost, marker ali dinamične barve.
+7. **Obravnavaj napake** in preizkusi na napravi, da se vsi učinki pravilno izrišejo.
+
+#### Kaj se zgodi v aplikaciji (Compose)
+
+```mermaid
+flowchart LR
+    S["Vir: raw, asset ali URL"] --> P["Branje in razčlenjevanje v ozadju"]
+    P -->|"uspeh"| C["LottieComposition"]
+    P -->|"napaka"| R{"onRetry?"}
+    R -->|"da"| P
+    R -->|"ne"| X["result.error: rezervna vsebina"]
+    C --> N["Napredek od 0 do 1"]
+    N --> K["Izračun vmesnih vrednosti"]
+    K --> V["Izris na Canvas"]
+    V -->|"naslednja sličica"| N
+```
+
+### Namestitev knjižnice
+`gradle/libs.versions.toml`:
+```toml
+[versions]
+lottie = "6.7.1"
+[libraries]
+lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
+```
+`app/build.gradle.kts`:
+```kotlin
+implementation(libs.lottie.compose)
+```
+
+### Osnovna uporaba
+```kotlin
+val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.loader))
+val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
+LottieAnimation(composition, { progress }, Modifier.size(220.dp))
+```
+
+### Zavihki
+| Zavihek | Kaj prikazuje | Datoteka |
+|---|---|---|
+| **Osnove** | nalaganje iz `res/raw`, neskončna zanka, pavza, hitrost, ročni napredek z drsnikom, podatki o kompoziciji | [BasicsScreen.kt](app/src/main/java/com/example/lottiedemo/screens/BasicsScreen.kt) |
+| **Markerji** | `rememberLottieAnimatable`, predvajanje ob kliku, `LottieClipSpec.Marker` / `Frame` / `Progress`, vzvratno, počasi | [MarkersScreen.kt](app/src/main/java/com/example/lottiedemo/screens/MarkersScreen.kt) |
+| **Barve** | dinamične lastnosti (`STROKE_COLOR`, `COLOR`, `TRANSFORM_OPACITY`) prek `KeyPath` | [DynamicPropertiesScreen.kt](app/src/main/java/com/example/lottiedemo/screens/DynamicPropertiesScreen.kt) |
+| **Napake** | nalaganje z URL, stanje nalaganja, ponovni poskusi (`onRetry`), prikaz izjem | [ErrorsScreen.kt](app/src/main/java/com/example/lottiedemo/screens/ErrorsScreen.kt) |
+
+Animaciji [`loader.json`](app/src/main/res/raw/loader.json) in [`success.json`](app/src/main/res/raw/success.json)
+sta napisani ročno za ta projekt (sloja `Obroc`/`Pika` in `Krog`/`Kljukica`, markerja `pojav` in `kljukica`),
+zato je lepo vidno, kako je zgrajen Lottie JSON. Animacija srca na zavihku *Napake* se naloži z URL-ja iz
+uradnega repozitorija lottie-android.
+
+### Primer Lottie JSON datoteke
+Poenostavljen primer iz [`loader.json`](app/src/main/res/raw/loader.json): oranžna pika, ki se v dveh sekundah
+poveča s 60 % na 100 % in nazaj.
+
+```json
+{
+  "v": "5.7.4", "fr": 60, "ip": 0, "op": 120, "w": 200, "h": 200,
+  "nm": "pika", "ddd": 0, "assets": [],
+  "layers": [
+    {
+      "ddd": 0, "ind": 1, "ty": 4, "nm": "Pika", "sr": 1, "ao": 0,
+      "ks": {
+        "o": { "a": 0, "k": 100 },
+        "r": { "a": 0, "k": 0 },
+        "p": { "a": 0, "k": [100, 100, 0] },
+        "a": { "a": 0, "k": [0, 0, 0] },
+        "s": { "a": 1, "k": [
+          { "t": 0,   "s": [60, 60, 100],   "i": { "x": [0.5, 0.5, 0.5], "y": [1, 1, 1] }, "o": { "x": [0.5, 0.5, 0.5], "y": [0, 0, 0] } },
+          { "t": 60,  "s": [100, 100, 100], "i": { "x": [0.5, 0.5, 0.5], "y": [1, 1, 1] }, "o": { "x": [0.5, 0.5, 0.5], "y": [0, 0, 0] } },
+          { "t": 120, "s": [60, 60, 100] }
+        ] }
+      },
+      "shapes": [
+        { "ty": "gr", "nm": "Skupina", "it": [
+          { "ty": "el", "nm": "Elipsa", "d": 1, "s": { "a": 0, "k": [50, 50] }, "p": { "a": 0, "k": [0, 0] } },
+          { "ty": "fl", "nm": "Polnilo", "c": { "a": 0, "k": [1, 0.42, 0.21, 1] }, "o": { "a": 0, "k": 100 }, "r": 1 },
+          { "ty": "tr", "p": { "a": 0, "k": [0, 0] }, "a": { "a": 0, "k": [0, 0] }, "s": { "a": 0, "k": [100, 100] }, "r": { "a": 0, "k": 0 }, "o": { "a": 0, "k": 100 }, "sk": { "a": 0, "k": 0 }, "sa": { "a": 0, "k": 0 } }
+        ] }
+      ],
+      "ip": 0, "op": 120, "st": 0, "bm": 0
+    }
+  ],
+  "markers": [ { "tm": 0, "cm": "povecaj", "dr": 60 } ]
+}
+```
+
+| Polje | Pomen |
+|---|---|
+| `fr`, `ip`, `op` | sličice na sekundo, začetna in končna sličica (120 / 60 = 2 s) |
+| `w`, `h` | velikost platna |
+| `layers` | sloji; prvi v seznamu je na vrhu |
+| `ty: 4` | vrsta sloja: vektorske oblike |
+| `nm` | ime sloja, ki ga uporabimo v `KeyPath("Pika", "**")` |
+| `ks` | transformacija sloja: `o` prosojnost, `r` rotacija, `p` položaj, `a` sidrišče, `s` velikost v % |
+| `a: 0` / `a: 1` (znotraj lastnosti) | stalna vrednost / animirana vrednost s ključnimi sličicami v `k` |
+| `t`, `s` (v ključni sličici) | številka sličice in vrednost na njej |
+| `i`, `o` (v ključni sličici) | krivulja prehoda (easing) |
+| `shapes` | oblike: `gr` skupina, `el` elipsa, `fl` polnilo, `tr` transformacija skupine; v demu še `st` črta, `sh` pot, `tm` obrezovanje poti |
+| `c` | barva RGBA z vrednostmi od 0 do 1 |
+| `markers` | poimenovani odseki: `tm` začetek, `cm` ime, `dr` trajanje v sličicah |
+
+Takšne datoteke se običajno ne pišejo ročno, ampak se izvozijo iz orodja za animiranje.
+
+### XML različica (klasični View sistem)
+Gumb **»XML različica«** v zgornji vrstici odpre [XmlDemoActivity](app/src/main/java/com/example/lottiedemo/XmlDemoActivity.kt)
+z layoutom [activity_xml_demo.xml](app/src/main/res/layout/activity_xml_demo.xml). Prikazuje iste funkcije
+z `LottieAnimationView`, kar je uporabno za aplikacije, ki ne uporabljajo Compose.
+
+Odvisnost: `implementation("com.airbnb.android:lottie:6.7.1")`
+
+```xml
+<com.airbnb.lottie.LottieAnimationView
+    android:id="@+id/loader"
+    android:layout_width="160dp"
+    android:layout_height="160dp"
+    app:lottie_rawRes="@raw/loader"
+    app:lottie_autoPlay="true"
+    app:lottie_loop="true" />
+```
+
+```kotlin
+binding.loader.pauseAnimation()                 // / resumeAnimation()
+binding.loader.speed = 2f
+binding.success.setMinAndMaxFrame("kljukica")   // predvajaj le marker
+binding.success.playAnimation()
+binding.loader.addValueCallback(                // dinamična barva
+    KeyPath("Obroc", "**"), LottieProperty.STROKE_COLOR, LottieValueCallback(Color.RED))
+binding.remote.setFailureListener { e -> /* prikaži napako */ }
+binding.remote.setAnimationFromUrl(url)
+```
+
+> **Pomembno:** brez `setFailureListener` `LottieAnimationView` ob pokvarjeni datoteki vrže
+> `IllegalStateException` in **aplikacija se sesuje**. Z listenerjem napako ujamemo, prikažemo opis,
+> namesto animacije pa rezervno sliko (`app:lottie_fallbackRes`).
+
+<img src="docs/screenshots/xml.png" alt="XML različica" width="250">
+
+### Primerjava: Activity z XML layoutom in Jetpack Compose
+Tudi Compose teče znotraj Activity (`MainActivity`). Razlika je v tem, kako opišemo vmesnik:
+`XmlDemoActivity` naloži XML layout s `setContentView`, `MainActivity` pa kliče `setContent { ... }` s funkcijami `@Composable`.
+
+| | Activity + XML | Jetpack Compose |
+|---|---|---|
+| **Odvisnost** | `com.airbnb.android:lottie` | `com.airbnb.android:lottie-compose` |
+| **Opis vmesnika** | XML datoteka + koda v Kotlinu | samo Kotlin |
+| **Pristop** | imperativen: kličemo metode na pogledu | deklarativen: spremenimo stanje, vmesnik se posodobi sam |
+| **Prikaz animacije** | `LottieAnimationView` | `LottieAnimation(composition, { progress })` |
+| **Nalaganje** | `app:lottie_rawRes` ali `setAnimation(...)` | `rememberLottieComposition(spec)` |
+| **Zanka** | `app:lottie_loop="true"` | `iterations = LottieConstants.IterateForever` |
+| **Predvajanje in pavza** | `resumeAnimation()` / `pauseAnimation()` | parameter `isPlaying` |
+| **Hitrost** | `view.speed = 2f` | parameter `speed` |
+| **Del animacije** | `setMinAndMaxFrame("kljukica")` | `LottieClipSpec.Marker("kljukica")` |
+| **Dinamična barva** | `addValueCallback(KeyPath(...), ...)` | `rememberLottieDynamicProperties(...)` |
+| **Napake** | `setFailureListener` | `result.error`, `result.isFailure` |
+| **Napaka brez obravnave** | pokvarjena datoteka lahko sesuje aplikacijo | animacija ostane prazna |
+| **Ponovni poskusi** | napišemo sami | vgrajen parameter `onRetry` |
+| **Rezervna slika** | `app:lottie_fallbackRes` | sami prikažemo drugo vsebino |
+
+**Kdaj kaj:** XML je primeren za obstoječe aplikacije z layouti in za preproste animacije, ki jih v celoti
+nastavimo z atributi. Compose je primeren za nove aplikacije in kadar je animacija odvisna od stanja
+(drsnik, gesta, nalaganje podatkov). Datoteka JSON je v obeh primerih ista.
+
+### Izjeme
+Lottie ob napaki **ne sesuje aplikacije** – izjema je na voljo v `LottieCompositionResult.error`,
+animacija pa ostane prazna. Aplikacija zato prikaže rezervno vsebino in opis napake:
+
+| Primer | Izjema |
+|---|---|
+| URL vrne 404 | `IllegalArgumentException: Unable to fetch ... Failed with 404` |
+| URL vrne HTML namesto JSON | `JsonEncodingException: Use JsonReader.setLenient(true) ...` |
+| Pokvarjen lokalni JSON ([broken.json](app/src/main/res/raw/broken.json)) | `EOFException: End of input` |
+| Neobstoječa datoteka v `assets` | `FileNotFoundException: ne_obstaja.json` |
+| Ni internetne povezave / neveljaven URL (vpiši v polje) | pričakovano `UnknownHostException` / `MalformedURLException` |
+
+```kotlin
+val result = rememberLottieComposition(
+    LottieCompositionSpec.Url(url),
+    onRetry = { failCount, _ -> failCount <= 2 }, // največ 2 ponovna poskusa
+)
+when {
+    result.isLoading -> CircularProgressIndicator()
+    result.isFailure -> ErrorCard(result.error!!)
+    else -> LottieAnimation(result.value, { progress })
+}
+```
+
+<img src="docs/screenshots/napake-json.png" alt="Napaka pri pokvarjenem JSON" width="250">
+
+## 4. Uporaba v lastnem projektu
