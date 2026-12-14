@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Isti primeri kot v Compose delu, le da so narejeni s klasičnim XML layoutom in LottieAnimationView. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Lottie v XML layoutu"
+            android:textSize="24sp" />
+
+        <!-- 1. Osnove: animacija se samodejno zažene in ponavlja (lottie_autoPlay, lottie_loop). -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="1. Osnove (lottie_autoPlay, lottie_loop)" />
+
+        <com.airbnb.lottie.LottieAnimationView
+            android:id="@+id/loader"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_gravity="center_horizontal"
+            app:lottie_autoPlay="true"
+            app:lottie_loop="true"
+            app:lottie_rawRes="@raw/loader" />
+
+        <TextView
+            android:id="@+id/progressText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="Napredek: 0.00" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/playPause"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Pavza" />
+
+            <Button
+                android:id="@+id/changeColor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Spremeni barvo" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/speedText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Hitrost: 1.00x" />
+
+        <!-- Hitrost 0.25x–3.00x: vrednost / 100 + 0.25 -->
+        <SeekBar
+            android:id="@+id/speed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="275"
+            android:progress="75" />
+
+        <!-- 2. Markerji: animacija se ne zažene sama, predvajamo jo ob kliku. -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="2. Markerji (setMinAndMaxFrame)" />
+
+        <com.airbnb.lottie.LottieAnimationView
+            android:id="@+id/success"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_gravity="center_horizontal"
+            app:lottie_progress="1"
+            app:lottie_rawRes="@raw/success" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/playAll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Celotna" />
+
+            <Button
+                android:id="@+id/playAppear"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="pojav" />
+
+            <Button
+                android:id="@+id/playCheck"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="kljukica" />
+        </LinearLayout>
+
+        <!-- 3. Nalaganje z URL in obravnava napak (setFailureListener). -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="3. URL in napake (setFailureListener)" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/loadValid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Pravilen URL" />
+
+            <Button
+                android:id="@+id/loadInvalid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="404" />
+
+            <Button
+                android:id="@+id/loadBroken"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Pokvarjen" />
+        </LinearLayout>
+
+        <com.airbnb.lottie.LottieAnimationView
+            android:id="@+id/remote"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_gravity="center_horizontal"
+            app:lottie_fallbackRes="@android:drawable/ic_dialog_alert"
+            app:lottie_loop="true" />
+
+        <TextView
+            android:id="@+id/errorText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#FADBD8"
+            android:padding="8dp"
+            android:textColor="#410E0B"
+            android:visibility="gone" />
+
+    </LinearLayout>
+</ScrollView>
