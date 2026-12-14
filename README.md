@@ -223,30 +223,70 @@ binding.remote.setAnimationFromUrl(url)
 
 <img src="docs/screenshots/xml.png" alt="XML različica" width="250">
 
-### Primerjava: Activity z XML layoutom in Jetpack Compose
-Tudi Compose teče znotraj Activity (`MainActivity`). Razlika je v tem, kako opišemo vmesnik:
-`XmlDemoActivity` naloži XML layout s `setContentView`, `MainActivity` pa kliče `setContent { ... }` s funkcijami `@Composable`.
+### Kaj lahko z animacijami počnemo in nastavimo
+Imena v tabelah veljajo za `LottieAnimationView` (XML/View). V Compose iste stvari večinoma nastavimo s parametri
+funkcij `rememberLottieComposition`, `animateLottieCompositionAsState` in `LottieAnimation`.
 
-| | Activity + XML | Jetpack Compose |
+#### Kaj lahko počnemo
+| Dejanje | Kako |
+|---|---|
+| **Naložimo** iz različnih virov | `setAnimation(R.raw.x)`, `setAnimation("x.json")` iz `assets`, `setAnimationFromUrl(url)`, `setAnimationFromJson(json, key)` |
+| **Predvajamo, ustavimo, nadaljujemo** | `playAnimation()`, `pauseAnimation()`, `resumeAnimation()`, `cancelAnimation()` |
+| **Obrnemo smer** | `reverseAnimationSpeed()` ali negativna hitrost |
+| **Ročno premikamo** (drsnik, gesta, scroll) | `progress = 0.5f` ali `frame = 30` |
+| **Predvajamo samo del** | `setMinAndMaxFrame(0, 38)`, `setMinAndMaxProgress(0f, 0.5f)`, `setMinAndMaxFrame("kljukica")` za marker |
+| **Spreminjamo videz med izvajanjem** | `addValueCallback(KeyPath(...), LottieProperty.COLOR, ...)` |
+| **Zamenjamo besedilo, sliko ali pisavo** | `setTextDelegate(...)`, `updateBitmap(id, bitmap)`, `setFontMap(...)` |
+| **Se odzovemo na potek** (npr. po koncu odpremo nov zaslon) | `addAnimatorListener(...)`, `addAnimatorUpdateListener { ... }` |
+| **Ujamemo napako** | `setFailureListener { ... }`, `setFallbackResource(R.drawable.x)` |
+| **Preberemo podatke** | `duration`, `maxFrame`, `composition`, `resolveKeyPath(KeyPath("**"))` za seznam slojev |
+
+#### Kaj lahko nastavimo predvajanju
+| Nastavitev | Atribut v XML | V kodi |
 |---|---|---|
-| **Odvisnost** | `com.airbnb.android:lottie` | `com.airbnb.android:lottie-compose` |
-| **Opis vmesnika** | XML datoteka + koda v Kotlinu | samo Kotlin |
-| **Pristop** | imperativen: kličemo metode na pogledu | deklarativen: spremenimo stanje, vmesnik se posodobi sam |
-| **Prikaz animacije** | `LottieAnimationView` | `LottieAnimation(composition, { progress })` |
-| **Nalaganje** | `app:lottie_rawRes` ali `setAnimation(...)` | `rememberLottieComposition(spec)` |
-| **Zanka** | `app:lottie_loop="true"` | `iterations = LottieConstants.IterateForever` |
-| **Predvajanje in pavza** | `resumeAnimation()` / `pauseAnimation()` | parameter `isPlaying` |
-| **Hitrost** | `view.speed = 2f` | parameter `speed` |
-| **Del animacije** | `setMinAndMaxFrame("kljukica")` | `LottieClipSpec.Marker("kljukica")` |
-| **Dinamična barva** | `addValueCallback(KeyPath(...), ...)` | `rememberLottieDynamicProperties(...)` |
-| **Napake** | `setFailureListener` | `result.error`, `result.isFailure` |
-| **Napaka brez obravnave** | pokvarjena datoteka lahko sesuje aplikacijo | animacija ostane prazna |
-| **Ponovni poskusi** | napišemo sami | vgrajen parameter `onRetry` |
-| **Rezervna slika** | `app:lottie_fallbackRes` | sami prikažemo drugo vsebino |
+| Samodejni začetek | `app:lottie_autoPlay="true"` | `playAnimation()` |
+| Neskončna zanka | `app:lottie_loop="true"` | `repeatCount = LottieDrawable.INFINITE` |
+| Število ponovitev | `app:lottie_repeatCount="3"` | `repeatCount = 3` |
+| Način ponavljanja (od začetka ali naprej in nazaj) | `app:lottie_repeatMode="reverse"` | `repeatMode = LottieDrawable.REVERSE` |
+| Hitrost | `app:lottie_speed="2"` | `speed = 2f` |
+| Začetni napredek (0–1) | `app:lottie_progress="0.5"` | `progress = 0.5f` |
+| Način izrisa | `app:lottie_renderMode="hardware"` | `renderMode = RenderMode.HARDWARE` |
+| Rezervna slika ob napaki | `app:lottie_fallbackRes="@drawable/x"` | `setFallbackResource(R.drawable.x)` |
 
-**Kdaj kaj:** XML je primeren za obstoječe aplikacije z layouti in za preproste animacije, ki jih v celoti
-nastavimo z atributi. Compose je primeren za nove aplikacije in kadar je animacija odvisna od stanja
-(drsnik, gesta, nalaganje podatkov). Datoteka JSON je v obeh primerih ista.
+Velikost in prileganje nastavimo kot pri vsaki sliki: `layout_width`, `layout_height` in `scaleType`.
+
+#### Kaj lahko spremenimo v sami animaciji
+S `KeyPath` izberemo sloj, z `LottieProperty` pa lastnost. Datoteke JSON pri tem ne spreminjamo.
+
+| Skupina | Lastnosti (`LottieProperty`) |
+|---|---|
+| **Barve** | `COLOR` (polnilo), `STROKE_COLOR` (črta), `GRADIENT_COLOR`, `COLOR_FILTER` |
+| **Prosojnost** | `OPACITY` (polnilo ali črta), `TRANSFORM_OPACITY` (cel sloj) |
+| **Položaj in oblika sloja** | `TRANSFORM_POSITION`, `TRANSFORM_SCALE`, `TRANSFORM_ROTATION`, `TRANSFORM_ANCHOR_POINT` |
+| **Liki** | `STROKE_WIDTH`, `ELLIPSE_SIZE`, `RECTANGLE_SIZE`, `CORNER_RADIUS` |
+| **Besedilo** | `TEXT`, `TEXT_SIZE`, `TEXT_TRACKING`, `TYPEFACE` |
+| **Učinki** | `BLUR_RADIUS`, `DROP_SHADOW_COLOR`, `DROP_SHADOW_RADIUS`, `DROP_SHADOW_DISTANCE` |
+| **Slike in čas** | `IMAGE`, `TIME_REMAP` |
+
+Primer, ki združi več nastavitev:
+
+```kotlin
+binding.loader.apply {
+    setAnimation(R.raw.loader)
+    speed = 1.5f
+    repeatCount = LottieDrawable.INFINITE
+    repeatMode = LottieDrawable.REVERSE
+
+    // obroč zelen, pika napol prosojna
+    addValueCallback(KeyPath("Obroc", "**"), LottieProperty.STROKE_COLOR) { Color.GREEN }
+    addValueCallback(KeyPath("Pika"), LottieProperty.TRANSFORM_OPACITY) { 50 }
+
+    playAnimation()
+}
+```
+
+Česa Lottie ne omogoča: novih slojev ali ključnih sličic v kodi ne dodajamo. Za to spremenimo datoteko JSON
+v orodju, v katerem je nastala.
 
 ### Izjeme
 Lottie ob napaki **ne sesuje aplikacije** – izjema je na voljo v `LottieCompositionResult.error`,
