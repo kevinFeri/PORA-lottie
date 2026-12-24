@@ -288,6 +288,55 @@ binding.loader.apply {
 Česa Lottie ne omogoča: novih slojev ali ključnih sličic v kodi ne dodajamo. Za to spremenimo datoteko JSON
 v orodju, v katerem je nastala.
 
+### Kako deluje: niti ali korutine?
+**Oboje.** Jedro knjižnice (`lottie`) uporablja navadne **niti** in ne potrebuje korutin. Različica za Compose
+(`lottie-compose`) uporablja isto jedro, nalaganje in predvajanje pa ovije v **korutine**.
+
+| Korak | View (`lottie`) | Compose (`lottie-compose`) |
+|---|---|---|
+| **Branje in razčlenjevanje JSON** | nit v ozadju: `LottieTask` na `Executors.newCachedThreadPool` | ista nit v ozadju; korutina v `LaunchedEffect` samo počaka na rezultat |
+| **Slike in pisave iz `assets`** | naložijo se ob izrisu | korutina z `Dispatchers.IO` |
+| **Vrnitev rezultata** | `Handler` na glavno nit, nato listener | korutina se nadaljuje, `composition` dobi vrednost |
+| **Štetje sličic** | `Choreographer` na glavni niti | funkcija `suspend animate()` čaka na sličico z `withFrameNanos` |
+| **Izračun vrednosti in izris** | glavna nit | glavna nit |
+
+```mermaid
+sequenceDiagram
+    participant G as Glavna nit
+    participant O as Nit v ozadju (lottie-1-thread-1)
+    G->>O: naloži animacijo
+    O->>O: preberi in razčleni JSON
+    O-->>G: LottieComposition ali napaka
+    loop vsaka sličica
+        G->>G: izračunaj napredek
+        G->>G: izriši na Canvas
+    end
+```
+
+**Kaj to pomeni v praksi**
+- Nalaganje velike datoteke ali URL-ja **ne zamrzne vmesnika**, animacija se samo prikaže malo pozneje.
+- Predvajanje **ne teče v ozadju**. Če glavno nit blokiramo (npr. z omrežnim klicem), se ustavi tudi animacija.
+- Koda v `addValueCallback` se privzeto izvaja na glavni niti med predvajanjem, zato mora biti kratka.
+- V Compose se korutina prekliče sama, ko animacija izgine z zaslona. `animate()` je `suspend`, zato lahko
+  korake pišemo zaporedno:
+
+```kotlin
+scope.launch {
+    animatable.animate(composition, clipSpec = LottieClipSpec.Marker("pojav"))
+    animatable.animate(composition, clipSpec = LottieClipSpec.Marker("kljukica")) // šele ko se prvi del konča
+}
+```
+
+Del izračuna lahko prestavimo na nit v ozadju z `asyncUpdates = AsyncUpdates.ENABLED`. Možnost je
+poskusna in privzeto izklopljena, izris pa tudi takrat ostane na glavni niti.
+
+Preverjeno v izvorni kodi različice 6.7.1:
+[LottieTask](https://github.com/airbnb/lottie-android/blob/v6.7.1/lottie/src/main/java/com/airbnb/lottie/LottieTask.java),
+[LottieValueAnimator](https://github.com/airbnb/lottie-android/blob/v6.7.1/lottie/src/main/java/com/airbnb/lottie/utils/LottieValueAnimator.java),
+[AsyncUpdates](https://github.com/airbnb/lottie-android/blob/v6.7.1/lottie/src/main/java/com/airbnb/lottie/AsyncUpdates.java),
+[rememberLottieComposition](https://github.com/airbnb/lottie-android/blob/v6.7.1/lottie-compose/src/main/java/com/airbnb/lottie/compose/rememberLottieComposition.kt),
+[LottieAnimatable](https://github.com/airbnb/lottie-android/blob/v6.7.1/lottie-compose/src/main/java/com/airbnb/lottie/compose/LottieAnimatable.kt).
+
 ### Izjeme
 Lottie ob napaki **ne sesuje aplikacije** – izjema je na voljo v `LottieCompositionResult.error`,
 animacija pa ostane prazna. Aplikacija zato prikaže rezervno vsebino in opis napake:
